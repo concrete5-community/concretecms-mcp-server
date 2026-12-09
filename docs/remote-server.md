@@ -173,6 +173,15 @@ WantedBy=multi-user.target
 Replace the paths with the ones of your server.
 You can find the path of Node.js with `which node`.
 
+If the connector runs on the same machine as the Concrete CMS site, make it start after the web server and the database.
+When it starts, the connector asks the site which tools it offers: if the site is not ready yet, as it may happen when the machine boots, it offers only the tools of a default Concrete CMS installation until it is restarted.
+Replace the `After` line with these two, using the names of the services of your server (`systemctl list-units --type=service` lists them):
+
+```ini
+Wants=network-online.target
+After=network-online.target nginx.service mysql.service
+```
+
 Enable and start the service:
 
 ```bash
