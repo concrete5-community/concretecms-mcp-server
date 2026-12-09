@@ -26,14 +26,14 @@
   "license": "MIT",
   "description": "",
   "dependencies": {
-    "@ivotoby/openapi-mcp-server": "^1.17.0",
-    "@modelcontextprotocol/sdk": "^1.32.0",
-    "openid-client": "^6.8.2"
+    "@ivotoby/openapi-mcp-server": "^1.18.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "openid-client": "^6.9.1"
   },
   "devDependencies": {
     "@reporters/github": "^2.1.4",
-    "@types/node": "^24.13.2",
-    "prettier": "^3.9.6",
+    "@types/node": "^24.19.4",
+    "prettier": "^3.10.2",
     "typescript": "^5.9.3"
   }
 }
