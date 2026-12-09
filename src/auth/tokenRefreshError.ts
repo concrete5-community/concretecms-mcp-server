@@ -26,10 +26,25 @@ function clean(value: unknown): string {
     : ''
 }
 
+/** The HTTP status of the answer that made a token request fail, or null when there was no answer. */
+export function tokenErrorStatus(error: unknown): number | null {
+  if (error instanceof client.ResponseBodyError) {
+    return error.status
+  }
+  // An answer that is not an OAuth one, like the page of a server error: openid-client keeps it as the cause
+  if (error instanceof client.ClientError && error.cause instanceof Response) {
+    return error.cause.status
+  }
+
+  return null
+}
+
 /** What Concrete CMS answered to a failed token request, for the log. */
 export function describeTokenError(error: unknown): string {
   if (!(error instanceof client.ResponseBodyError)) {
-    return redactError(error)
+    const status = tokenErrorStatus(error)
+
+    return status === null ? redactError(error) : `${redactError(error)} (HTTP ${status})`
   }
 
   let description = `${clean(error.error)} (HTTP ${error.status})`

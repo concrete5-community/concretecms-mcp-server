@@ -5,6 +5,7 @@ import {
   AuthorizationRefusedError,
   describeTokenError,
   isRefusedRefreshToken,
+  tokenErrorStatus,
 } from './tokenRefreshError.js'
 
 function tokenError(status: number, body: Record<string, string>): client.ResponseBodyError {
@@ -47,6 +48,53 @@ test('the details are written on one line, and they are not too long', () => {
 
 test('the other errors are described by their message', () => {
   assert.equal(describeTokenError(new TypeError('fetch failed')), 'fetch failed')
+})
+
+// The error openid-client really gives for an answer of the token endpoint
+async function failedTokenRequest(answer: Response): Promise<unknown> {
+  const config = new client.Configuration(
+    {
+      issuer: 'https://www.example.com',
+      token_endpoint: 'https://www.example.com/oauth/2.0/token',
+    },
+    'my-client-id',
+    'my-client-secret'
+  )
+  config[client.customFetch] = async () => answer
+  try {
+    await client.clientCredentialsGrant(config, { scope: 'system:openapi:read' })
+  } catch (error) {
+    return error
+  }
+  throw new Error('The token request did not fail')
+}
+
+test('the log tells the status of an answer that is not an OAuth one', async () => {
+  const error = await failedTokenRequest(
+    new Response('<h1>An unexpected error occurred.</h1>', {
+      status: 500,
+      headers: { 'Content-Type': 'text/html' },
+    })
+  )
+
+  assert.equal(describeTokenError(error), 'unexpected HTTP response status code (HTTP 500)')
+  assert.equal(tokenErrorStatus(error), 500)
+})
+
+test('the status of the answer is known for the OAuth errors too', async () => {
+  const error = await failedTokenRequest(
+    new Response(JSON.stringify({ error: 'invalid_scope' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  )
+
+  assert.equal(describeTokenError(error), 'invalid_scope (HTTP 400)')
+  assert.equal(tokenErrorStatus(error), 400)
+})
+
+test('there is no status when the site did not answer', () => {
+  assert.equal(tokenErrorStatus(new TypeError('fetch failed')), null)
 })
 
 test('a refresh token is refused only when Concrete CMS says so', () => {

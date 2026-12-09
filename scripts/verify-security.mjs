@@ -212,7 +212,20 @@ const server = spawn('node', ['dist/index.js'], {
   stdio: ['ignore', 'pipe', 'pipe'],
 })
 
-await new Promise((resolve) => setTimeout(resolve, 2500))
+await serverStarted()
+
+// How long the server takes to listen depends on the attempts to read the specification of the site
+async function serverStarted() {
+  const deadline = Date.now() + 15000
+  while (Date.now() < deadline) {
+    try {
+      await fetch('http://127.0.0.1:3999/health', { signal: AbortSignal.timeout(500) })
+      return
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+  }
+}
 
 async function request(path, headers = {}, method = 'GET') {
   const response = await fetch(`http://127.0.0.1:3999${path}`, { headers, method })
@@ -281,7 +294,7 @@ const serverWithoutAdmin = spawn('node', ['dist/index.js'], {
   stdio: ['ignore', 'pipe', 'pipe'],
 })
 
-await new Promise((resolve) => setTimeout(resolve, 2500))
+await serverStarted()
 
 try {
   const health = await request('/health')

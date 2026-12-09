@@ -2,7 +2,8 @@ import * as client from 'openid-client'
 import { config } from '../auth/oidc.js'
 import { canonical_url } from '../env.js'
 import { log } from '../log.js'
-import { redactError } from '../utils/redact.js'
+import { retryTransient } from '../utils/retry.js'
+import { SpecResponseError, describeSpecFailure, isTransientSpecFailure } from './specFailure.js'
 
 const OPENAPI_SCOPE = 'system:openapi:read'
 const OPENAPI_ENDPOINT = '/ccm/api/1.0/system/openapi'
@@ -10,29 +11,25 @@ const FETCH_TIMEOUT_MS = 10_000
 // Overall cap so a hung Concrete (accepts the connection but never responds)
 // cannot block server startup; the token request is otherwise unbounded.
 const OVERALL_TIMEOUT_MS = 15_000
+// A site that fails once would otherwise leave the bundled spec in use until the next restart
+const RETRY_DELAYS_MS = [1_000, 2_000]
 
-async function requestLiveOpenApiSpec(): Promise<string | null> {
-  try {
-    const tokens = await client.clientCredentialsGrant(config, { scope: OPENAPI_SCOPE })
+async function requestLiveOpenApiSpec(): Promise<string> {
+  const tokens = await client.clientCredentialsGrant(config, { scope: OPENAPI_SCOPE })
 
-    const response = await fetch(`${canonical_url}${OPENAPI_ENDPOINT}`, {
-      headers: {
-        Authorization: `Bearer ${tokens.access_token}`,
-        Accept: 'application/json',
-      },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    })
+  const response = await fetch(`${canonical_url}${OPENAPI_ENDPOINT}`, {
+    headers: {
+      Authorization: `Bearer ${tokens.access_token}`,
+      Accept: 'application/json',
+    },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  })
 
-    if (!response.ok) {
-      log(`Live OpenAPI spec request returned HTTP ${response.status}`)
-      return null
-    }
-
-    return await response.text()
-  } catch (error) {
-    log(`Live OpenAPI spec request failed: ${redactError(error)}`)
-    return null
+  if (!response.ok) {
+    throw new SpecResponseError(response)
   }
+
+  return await response.text()
 }
 
 /**
@@ -41,6 +38,7 @@ async function requestLiveOpenApiSpec(): Promise<string | null> {
  * actual installation. Returns the spec text, or null on any failure — a missing
  * `system:openapi:read` scope, an older Concrete without the endpoint, a network
  * timeout, etc. The caller then falls back to the bundled openapi.yml.
+ * A failure that may not last (no answer, a server error) is tried again first.
  */
 export async function fetchLiveOpenApiSpec(): Promise<string | null> {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -50,9 +48,21 @@ export async function fetchLiveOpenApiSpec(): Promise<string | null> {
       resolve(null)
     }, OVERALL_TIMEOUT_MS)
   })
+  const request = retryTransient(requestLiveOpenApiSpec, {
+    delaysMs: RETRY_DELAYS_MS,
+    deadline: Date.now() + OVERALL_TIMEOUT_MS,
+    isTransient: isTransientSpecFailure,
+    onRetry: async (error, delayMs) =>
+      log(
+        `Live OpenAPI spec request failed, trying again in ${delayMs}ms: ${await describeSpecFailure(error)}`
+      ),
+  }).catch(async (error) => {
+    log(`Live OpenAPI spec request failed: ${await describeSpecFailure(error)}`)
+    return null
+  })
 
   try {
-    return await Promise.race([requestLiveOpenApiSpec(), timeout])
+    return await Promise.race([request, timeout])
   } finally {
     if (timer) clearTimeout(timer)
   }
