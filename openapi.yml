@@ -53,7 +53,7 @@ paths:
       security:
         -
           authorization:
-            - 'pages:areas:add_blocks'
+            - 'pages:areas:add_block'
   '/ccm/api/1.0/pages/{pageID}/{areaHandle}/{blockID}':
     put:
       tags:
@@ -96,7 +96,7 @@ paths:
       security:
         -
           authorization:
-            - 'pages:areas:update_blocks'
+            - 'pages:areas:update_block'
     delete:
       tags:
         - areas
@@ -136,7 +136,7 @@ paths:
       security:
         -
           authorization:
-            - 'pages:areas:delete_blocks'
+            - 'pages:areas:delete_block'
   '/ccm/api/1.0/blocks/{blockID}':
     get:
       tags:

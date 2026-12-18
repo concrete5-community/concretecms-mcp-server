@@ -180,7 +180,7 @@ describe('formatUnavailableTools', () => {
       {
         name: 'update_page_content',
         description: 'Update page block content safely.',
-        scopes: ['pages:update', 'pages:areas:update_blocks'],
+        scopes: ['pages:update', 'pages:areas:update_block'],
         needs: 'all',
       },
     ])
@@ -192,7 +192,7 @@ describe('formatUnavailableTools', () => {
       '- add-page: Adds a page object. It needs the `pages:add` scope.',
       '- get-files: It needs one of these scopes: `files:read`, `files:admin`.',
       '- get-block: Find a block. It needs the `blocks:read` scope.',
-      '- update_page_content: Update page block content safely. It needs these scopes: `pages:update`, `pages:areas:update_blocks`.',
+      '- update_page_content: Update page block content safely. It needs these scopes: `pages:update`, `pages:areas:update_block`.',
     ])
   })
 })
